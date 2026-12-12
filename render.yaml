@@ -1,0 +1,59 @@
+services:
+  - type: web
+    name: indigo-price-watch-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: MONGODB_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: ADMIN_API_KEY
+        generateValue: true
+      - key: TIMEZONE
+        value: Asia/Kolkata
+      - key: DISCOVERY_CRON
+        value: "30 5 * * *"
+      - key: COLLECTION_CRON
+        value: "0 6 * * *"
+      - key: WORKER_CONCURRENCY
+        value: "3"
+      - key: DISCOVERY_HORIZON_DAYS
+        value: "60"
+      - key: FLIGHT_DATA_PROVIDER
+        value: mock
+
+  - type: worker
+    name: indigo-price-watch-worker
+    runtime: node
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run worker
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: TIMEZONE
+        value: Asia/Kolkata
+      - key: DISCOVERY_CRON
+        value: "30 5 * * *"
+      - key: COLLECTION_CRON
+        value: "0 6 * * *"
+      - key: WORKER_CONCURRENCY
+        value: "3"
+      - key: DISCOVERY_HORIZON_DAYS
+        value: "60"
+      - key: FLIGHT_DATA_PROVIDER
+        value: mock

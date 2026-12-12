@@ -2,7 +2,7 @@
 
 **IndiGo Price Watch** is a production-oriented, community-driven flight price tracking and historical analytics platform designed initially for **IndiGo (`6E`)**.
 
-Once any user adds a route (e.g., `Hyderabad (HYD) → Patna (PAT)`), the platform discovers all upcoming bookable travel dates exposed by the flight data provider, creates distinct `FlightInstance` records per travel date and full itinerary, and continuously records **immutable** daily fare observations in INR via independent **BullMQ + Redis** background workers.
+Once any user adds a route (e.g., `Hyderabad (HYD) → Patna (PAT)`), the platform discovers upcoming bookable travel dates exposed by the flight data provider, creates distinct `FlightInstance` records per travel date and full itinerary, and records **immutable** fare observations in INR. Production uses Vercel Functions, Vercel Queues, and MongoDB Atlas; no always-on worker or Redis service is required.
 
 ---
 
@@ -11,13 +11,12 @@ Once any user adds a route (e.g., `Hyderabad (HYD) → Patna (PAT)`), the platfo
 - **Frontend (`frontend/`)**: React 18, Vite, Tailwind CSS v4, Recharts, Lucide Icons.
   - Dark & light themes, responsive desktop/tablet/mobile layout.
   - Pages: Homepage (`/`), Route Dashboard (`/routes/:id`), Route Analytics (`/routes/:id/analytics`), Individual Flight Analytics (`/flights/:id`) with interactive `3D`, `1W`, `1M`, `2M`, `3M`, `6M`, `1Y`, `ALL`, and custom date-range selectors.
-- **API Service (`backend/src/server.js`)**: Node.js + Express + Mongoose.
+- **API Service (`backend/index.js`)**: Node.js + Express + Mongoose, deployed as a Vercel Function.
   - Helmet, CORS, rate limiting, MongoDB query operator sanitization, Zod request validation, centralized error handling, and `X-Admin-Key`-protected administrative routes.
-- **Independent Worker Service (`backend/src/worker.js`)**: Node.js + BullMQ + Redis (`ioredis`).
-  - Runs separately from the Express API server.
-  - Three queues: `route-discovery`, `price-collection`, `analytics-update`.
-  - Scheduled in `Asia/Kolkata` (IST) via BullMQ job schedulers (`DISCOVERY_CRON`, `COLLECTION_CRON`), plus immediate collection on route creation and startup reconciliation against MongoDB `TrackingJobs`.
-  - Protected by Redis distributed locks, deterministic `jobId` deduplication, exponential backoff retries, and MongoDB unique constraints on `PriceObservations`.
+- **Background jobs (`backend/api/queues/handler.js`)**: Vercel Queues with retryable function consumers.
+  - Daily discovery and collection schedules are Vercel Cron Jobs at 5:30 and 6:00 AM IST.
+  - Adding a route publishes an initial collection job; discovery publishes a follow-up collection job.
+  - Queue messages use idempotency keys; MongoDB unique constraints keep price observations safe on retries.
 - **Database (`MongoDB`)**:
   - `routes`: Unique compound index `{ originCode: 1, destinationCode: 1 }`.
   - `flight_instances`: Unique `{ routeId: 1, instanceKey: 1 }` hashing route, travel date, flight number, departure/arrival times, stops, and full segment itinerary.
@@ -47,7 +46,7 @@ IndiGo's consumer website does not offer an open unauthenticated public API and 
 | --- | --- | --- |
 | `PORT` | `5000` | Express API port |
 | `MONGODB_URI` | `mongodb://127.0.0.1:27017/indigo_price_watch` | MongoDB connection string |
-| `REDIS_URL` | `redis://127.0.0.1:6379` | Redis connection string for BullMQ |
+| `REDIS_URL` | `redis://127.0.0.1:6379` | Local development only; production Vercel deployment uses Vercel Queues |
 | `CORS_ORIGIN` | `http://localhost:5173` | Allowed frontend origin(s), comma-separated |
 | `ADMIN_API_KEY` | — | Secret key for `/api/admin/*` (`X-Admin-Key` header) |
 | `TIMEZONE` | `Asia/Kolkata` | Scheduler timezone (IST) |
@@ -64,8 +63,8 @@ IndiGo's consumer website does not offer an open unauthenticated public API and 
 
 ## Local Development
 
-### Option A: Full Stack with Docker Compose (Recommended)
-Starts MongoDB, Redis, Express API, independent BullMQ Worker, and Nginx-served Frontend:
+### Option A: Full Stack with Docker Compose
+Starts the local MongoDB, Redis, Express API, BullMQ Worker, and Nginx-served Frontend:
 
 ```bash
 cp .env.example .env
@@ -118,22 +117,24 @@ npm run build
 
 ---
 
-## Production Deployment Guide
+## Free Vercel Deployment
 
-1. **Database (MongoDB Atlas)**: Create a cluster, obtain the `MONGODB_URI`, and allow IP access from your Render services.
-2. **Queue (Managed Redis — Upstash / Render Key Value / Redis Cloud)**: Obtain the TLS `REDIS_URL`.
-3. **Backend API (Render Web Service)**:
-   - Root directory: `backend`
-   - Build command: `npm ci --omit=dev`
-   - Start command: `npm start`
-   - Set all backend environment variables (`MONGODB_URI`, `REDIS_URL`, `CORS_ORIGIN`, `ADMIN_API_KEY`, etc.).
-4. **Background Worker (Separate Render Background Worker Service)**:
-   - Root directory: `backend`
-   - Build command: `npm ci --omit=dev`
-   - Start command: `npm run worker`
-   - Must run as an independent worker service (not inside the Express web service) so daily IST cron schedules and retries stay persistent.
-5. **Frontend (Vercel)**:
-   - Root directory: `frontend`
-   - Build command: `npm run build`
-   - Output directory: `dist`
-   - Set `VITE_API_BASE_URL=https://<your-render-api-domain>/api`
+The Vercel Hobby plan is free for personal, non-commercial projects. Its Functions and Queue usage is capped; the plan does not allow paid overages. Vercel Queues currently includes the first 1,000,000 API operations per month on Hobby. If a usage cap is reached, processing can pause until the allowance resets.
+
+Create two Vercel projects from this GitHub repository:
+
+1. **API project**: set the root directory to `backend`. Vercel detects the Express app and the project config adds two daily cron routes plus the queue consumer.
+2. **Frontend project**: set the root directory to `frontend`, build command to `npm run build`, and output directory to `dist`.
+
+Set these environment variables in the Vercel API project:
+
+- `MONGODB_URI`: Atlas connection string using the app database user with `readWrite` on `indigo_price_watch`.
+- `CRON_SECRET`: a long random secret used to protect the cron routes.
+- `CORS_ORIGIN`: the frontend project's `https://*.vercel.app` origin.
+- `ADMIN_API_KEY`: a long random secret for the administrative API routes.
+- `FLIGHT_DATA_PROVIDER=mock` until authorized IndiGo partner credentials are available.
+
+Set `VITE_API_BASE_URL` in the frontend project to `https://<api-project-domain>/api`. No Redis URL or paid worker is needed in production.
+
+The cron expressions are UTC and map to 5:30 and 6:00 AM India time. Hobby schedules run once daily and can start within an hour of the configured time.
+

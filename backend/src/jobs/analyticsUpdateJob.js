@@ -20,7 +20,7 @@ async function processAnalyticsUpdateJob(job, { redisClient = null } = {}) {
       { routeId, jobType: 'ANALYTICS_UPDATE' },
       {
         $setOnInsert: { routeId, jobType: 'ANALYTICS_UPDATE' },
-        $set: { status: 'running', lastRunAt: new Date(), bullJobId: String(job.id) },
+        $set: { status: 'running', lastRunAt: new Date(), queueMessageId: String(job.id) },
       },
       { upsert: true }
     );
@@ -64,3 +64,4 @@ async function processAnalyticsUpdateJob(job, { redisClient = null } = {}) {
 }
 
 module.exports = { processAnalyticsUpdateJob };
+

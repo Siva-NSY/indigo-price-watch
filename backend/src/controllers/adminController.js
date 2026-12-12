@@ -1,6 +1,6 @@
 const TrackingJob = require('../models/TrackingJob');
 const routeRepository = require('../repositories/routeRepository');
-const { getQueueMetrics, enqueuePriceCollection } = require('../queues');
+const { getQueueMetrics, enqueuePriceCollection } = require('../queues/provider');
 const { NotFoundError } = require('../utils/errors');
 
 async function getJobs(_req, res, next) {
@@ -74,7 +74,7 @@ async function triggerRouteCollection(req, res, next) {
       success: true,
       data: {
         queued: true,
-        bullJobId: job.id,
+        queueMessageId: job.id,
         routeId: String(route._id),
       },
     });
@@ -90,3 +90,4 @@ module.exports = {
   resumeRoute,
   triggerRouteCollection,
 };
+

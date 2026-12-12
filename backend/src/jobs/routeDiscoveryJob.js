@@ -36,7 +36,7 @@ async function processRouteDiscoveryJob(job, { redisClient = null, enqueueCollec
       { routeId, jobType: 'ROUTE_DISCOVERY' },
       {
         $setOnInsert: { routeId, jobType: 'ROUTE_DISCOVERY' },
-        $set: { status: 'running', lastRunAt: new Date(), bullJobId: String(job.id) },
+        $set: { status: 'running', lastRunAt: new Date(), queueMessageId: String(job.id) },
       },
       { upsert: true }
     );
@@ -89,3 +89,4 @@ async function processRouteDiscoveryJob(job, { redisClient = null, enqueueCollec
 }
 
 module.exports = { processRouteDiscoveryJob };
+

@@ -19,7 +19,7 @@ const TrackingJobSchema = new mongoose.Schema(
       default: 'scheduled',
       index: true,
     },
-    bullJobId: { type: String, default: null },
+    queueMessageId: { type: String, default: null },
     nextRunAt: { type: Date, default: null },
     lastRunAt: { type: Date, default: null },
     lastSuccessfulRun: { type: Date, default: null },
@@ -38,3 +38,4 @@ TrackingJobSchema.index({ routeId: 1, jobType: 1 });
 TrackingJobSchema.index({ status: 1, nextRunAt: 1 });
 
 module.exports = mongoose.model('TrackingJob', TrackingJobSchema);
+

@@ -11,7 +11,7 @@ const routeRoutes = require('./routes/routeRoutes');
 const flightRoutes = require('./routes/flightRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 
-function createApp() {
+function createApp({ beforeRoutes = [] } = {}) {
   const app = express();
 
   app.set('trust proxy', 1);
@@ -28,6 +28,8 @@ function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(mongoSanitize);
+
+  beforeRoutes.forEach((middleware) => app.use(middleware));
 
   if (env.nodeEnv !== 'test') {
     const apiLimiter = rateLimit({
@@ -59,3 +61,4 @@ function createApp() {
 }
 
 module.exports = { createApp };
+

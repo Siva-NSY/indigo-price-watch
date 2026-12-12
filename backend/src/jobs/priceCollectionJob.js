@@ -38,7 +38,7 @@ async function processPriceCollectionJob(job, { redisClient = null, provider = n
       { routeId, jobType: 'PRICE_COLLECTION' },
       {
         $setOnInsert: { routeId, jobType: 'PRICE_COLLECTION' },
-        $set: { status: 'running', lastRunAt: new Date(), bullJobId: String(job.id) },
+        $set: { status: 'running', lastRunAt: new Date(), queueMessageId: String(job.id) },
       },
       { upsert: true }
     );
@@ -93,3 +93,4 @@ async function processPriceCollectionJob(job, { redisClient = null, provider = n
 }
 
 module.exports = { processPriceCollectionJob };
+

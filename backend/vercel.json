@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    { "path": "/api/cron/discovery", "schedule": "0 0 * * *" },
+    { "path": "/api/cron/collection", "schedule": "30 0 * * *" }
+  ],
+  "functions": {
+    "api/queues/handler.js": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "indigo-price-watch-jobs",
+          "retryAfterSeconds": 60
+        }
+      ]
+    }
+  }
+}
+

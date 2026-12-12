@@ -78,7 +78,7 @@ async function enqueueRouteDiscovery(routeId, { reason = 'scheduled', force = fa
     { routeId, jobType: 'ROUTE_DISCOVERY' },
     {
       $setOnInsert: { routeId, jobType: 'ROUTE_DISCOVERY' },
-      $set: { status: 'scheduled', bullJobId: jobId, nextRunAt: new Date() },
+      $set: { status: 'scheduled', queueMessageId: jobId, nextRunAt: new Date() },
     },
     { upsert: true }
   );
@@ -101,7 +101,7 @@ async function enqueuePriceCollection(routeId, { reason = 'scheduled', force = f
     { routeId, jobType: 'PRICE_COLLECTION' },
     {
       $setOnInsert: { routeId, jobType: 'PRICE_COLLECTION' },
-      $set: { status: 'scheduled', bullJobId: jobId, nextRunAt: new Date() },
+      $set: { status: 'scheduled', queueMessageId: jobId, nextRunAt: new Date() },
     },
     { upsert: true }
   );
@@ -122,7 +122,7 @@ async function enqueueAnalyticsUpdate(routeId, { reason = 'post-collection' } = 
     { routeId, jobType: 'ANALYTICS_UPDATE' },
     {
       $setOnInsert: { routeId, jobType: 'ANALYTICS_UPDATE' },
-      $set: { status: 'scheduled', bullJobId: jobId, nextRunAt: new Date() },
+      $set: { status: 'scheduled', queueMessageId: jobId, nextRunAt: new Date() },
     },
     { upsert: true }
   );
@@ -182,3 +182,4 @@ module.exports = {
   scheduleInitialRouteTracking,
   getQueueMetrics,
 };
+
